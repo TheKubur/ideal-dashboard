@@ -127,6 +127,7 @@ function renderPriceBook() {
       <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
         ${canEdit ? `<button class="add-activity-btn" style="width:auto; padding:0.55rem 1rem;" onclick="pbOpenModal(null)">+ ${pbGroup === 'bireysel' ? 'Ürün' : 'Kurum'} Ekle</button>` : ''}
         ${isAdmin && pbGroup !== 'bireysel' ? `<button class="add-activity-btn" style="width:auto; padding:0.55rem 1rem;" onclick="pbBulkRate()">Toplu Zam Oranı</button>` : ''}
+        ${pbGroup === 'bireysel' ? `<button class="add-activity-btn" style="width:auto; padding:0.55rem 1rem;" onclick="pbRetailPDF()">📄 Fiyat Listesi PDF</button>` : ''}
         <button class="add-activity-btn" style="width:auto; padding:0.55rem 1rem;" onclick="pbExportExcel()">Excel'e Aktar</button>
       </div>
     </div>
@@ -585,6 +586,55 @@ function pbLetterPDF(id) {
   }).save().then(() => wrap.remove()).catch(() => { wrap.remove(); showToast('PDF oluşturulamadı.', 'error'); });
 }
 window.pbLetterPDF = pbLetterPDF;
+
+/* ── BİREYSEL FİYAT LİSTESİ (PDF) ── */
+function pbRetailPDF() {
+  const items = allPriceBook.filter(x => x.group === 'bireysel' && x.p2027 != null).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  if (!items.length) { showToast('2027 fiyatı olan bireysel ürün yok.', 'warning'); return; }
+  const months = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+  const now = new Date();
+  const dateStr = `${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
+  const money = n => (n == null ? '—' : Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺');
+  const logo = (typeof IDEAL_DATA_LOGO_B64 !== 'undefined')
+    ? `<img src="${IDEAL_DATA_LOGO_B64}" style="height:48px; object-fit:contain; display:block">`
+    : `<div style="font-size:22px; font-weight:900; color:#0d1f61">İdeal Data</div>`;
+  let tr = '', last = null, i = 0;
+  items.forEach(p => {
+    if (p.section && p.section !== last) {
+      tr += `<tr><td colspan="3" style="padding:8px; font-weight:800; font-size:11px; color:#0d1f61; background:#eef2ff;">${pbEsc(p.section)}</td></tr>`;
+      last = p.section; i = 0;
+    }
+    tr += `<tr style="background:${i++ % 2 ? '#f8fafc' : '#fff'}; border-bottom:1px solid #e2e8f0; page-break-inside:avoid;"><td style="padding:8px; font-weight:600;">${pbEsc(p.name)}</td><td style="padding:8px; text-align:right;">${money(p.p2026)}</td><td style="padding:8px; text-align:right; font-weight:800; color:#0d1f61;">${money(p.p2027)}</td></tr>`;
+  });
+  const html = `
+    <div style="font-family:Arial,Helvetica,sans-serif; color:#0f172a; background:#fff; padding:40px; width:750px; font-size:12px; line-height:1.6; box-sizing:border-box;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:3px solid #f24f00; padding-bottom:18px; margin-bottom:24px;">
+        <div>${logo}<div style="font-size:11px; color:#64748b; margin-top:8px;">İdeal Data Finansal Teknolojiler A.Ş.<br>www.idealdata.com.tr • bilgi@idealdata.com.tr • +90 212 385 35 35</div></div>
+        <div style="text-align:right; font-size:12px; color:#475569;">${dateStr}</div>
+      </div>
+      <div style="font-size:17px; font-weight:800; color:#0d1f61; margin-bottom:4px;">2027 Bireysel Fiyat Listesi</div>
+      <div style="color:#64748b; margin-bottom:16px;">1 Ocak 2027 tarihinden itibaren geçerli fiyatlardır.</div>
+      <table style="width:100%; border-collapse:collapse;">
+        <thead><tr style="background:#0d1f61; color:#fff;">
+          <th style="padding:9px 8px; text-align:left;">Ürün / Hizmet</th>
+          <th style="padding:9px 8px; text-align:right; width:130px;">2026</th>
+          <th style="padding:9px 8px; text-align:right; width:130px;">2027</th>
+        </tr></thead>
+        <tbody>${tr}</tbody>
+      </table>
+    </div>`;
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'position:absolute; left:-9999px; top:0; background:#fff';
+  wrap.innerHTML = html;
+  document.body.appendChild(wrap);
+  html2pdf().from(wrap.firstElementChild).set({
+    margin: 8, filename: 'Bireysel_Fiyat_Listesi_2027.pdf', image: { type: 'jpeg', quality: 0.95 },
+    html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+    pagebreak: { mode: ['css', 'legacy'] },
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+  }).save().then(() => wrap.remove()).catch(() => { wrap.remove(); showToast('PDF oluşturulamadı.', 'error'); });
+}
+window.pbRetailPDF = pbRetailPDF;
 
 /* ── EXCEL'E AKTAR ── */
 function pbExportExcel() {

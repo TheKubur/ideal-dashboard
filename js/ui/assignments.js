@@ -12,7 +12,7 @@ let assignTargetCompany = '';
 function openAssignModal(company) {
   assignTargetCompany = company;
   const assigned = companyAssignments[company] || [];
-  const html = TEAM_DEF.map(m => `
+  const html = ACTIVE_TEAM.map(m => `
       <label style="display:flex;align-items:center;gap:0.5rem;padding:0.6rem;border:1px solid var(--border);border-radius:8px;cursor:pointer;background:var(--bg)">
          <input type="checkbox" class="assign-cb" value="${m.id}" ${assigned.includes(m.id) ? 'checked' : ''} style="width:16px;height:16px">
          <span class="avatar" style="width:28px;height:28px;font-size:0.75rem;background:${m.deptColor}22;color:${m.deptColor};border-radius:6px">${m.initials}</span>

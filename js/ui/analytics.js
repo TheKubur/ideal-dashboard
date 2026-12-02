@@ -25,7 +25,7 @@ function renderAnalytics() {
   const table = document.getElementById('analyticsTable');
   if (!kpiStrip || !table) return;
 
-  const salesTeam = TEAM_DEF.filter(m => m.dept === 'Satış');
+  const salesTeam = ACTIVE_TEAM.filter(m => m.dept === 'Satış');
 
   let totalFirsat = 0; let totalTeklif = 0;
   let sumT = 0; let sumK = 0;
@@ -134,7 +134,7 @@ function renderAnalytics() {
 function exportAnalyticsExcel() {
   if (typeof XLSX === 'undefined') { showToast('Excel kütüphanesi yüklenmedi.', 'error'); return; }
   const headers = ['Personel', 'Departman', 'Toplam Aktivite', 'Nitelikli Fırsat', 'Teklif', 'Kapatma Oranı %', 'Kayıp Analiz Oranı %'];
-  const rows = TEAM_DEF.filter(m => m.dept === 'Satış').map(m => {
+  const rows = ACTIVE_TEAM.filter(m => m.dept === 'Satış').map(m => {
     const acts = allActivities.filter(a => a.memberId === m.id);
     const mSumT = acts.filter(a => a.fieldKey === 'teklif').reduce((s, a) => s + (a.value || 0), 0);
     const mSumK = acts.filter(a => a.fieldKey === 'kazanildi').reduce((s, a) => s + (a.value || 0), 0);

@@ -83,6 +83,6 @@ function populateNotesFilter() {
   const sel = document.getElementById('notesFilterPerson');
   if (!sel) return;
   sel.innerHTML = '<option value="all">Ekibin Tüm Notları</option>' +
-    TEAM_DEF.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
+    ACTIVE_TEAM.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
 }
 

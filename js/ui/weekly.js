@@ -4,7 +4,7 @@ function renderWeekly() {
   const grid = document.getElementById('weeklyGrid');
   grid.innerHTML = '';
 
-  TEAM_DEF.forEach((m, i) => {
+  ACTIVE_TEAM.forEach((m, i) => {
     const weekActs = allActivities.filter(a => a.memberId === m.id && new Date(a.createdAt) >= weekAgo);
     const totalActs = weekActs.length;
     const musteriActs = weekActs.filter(a => a.fieldKey === 'musteri').length;

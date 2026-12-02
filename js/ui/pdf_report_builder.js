@@ -63,7 +63,7 @@ async function generateExecutivePresentationPDF(reportType = 'executive') {
   const proposalsTotal = currentMonthProposals.reduce((sum, p) => sum + (parseFloat(p.grandTotal || p.totalAmount || p.total) || 0), 0);
 
   const totalCRMCount = activitiesList.length;
-  const teamMembers = (typeof TEAM_DEF !== 'undefined') ? TEAM_DEF : [];
+  const teamMembers = (typeof ACTIVE_TEAM !== 'undefined') ? ACTIVE_TEAM : [];
 
   // Teklif durum özeti & iptaller (sayfa 4)
   const stDefs = [['Gönderildi','#3b82f6'],['Kabul Edildi','#10b981'],['Reddedildi','#ef4444'],['Beklemede','#f59e0b']];

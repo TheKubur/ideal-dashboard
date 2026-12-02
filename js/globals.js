@@ -17,6 +17,10 @@ let editActivityId = null;
 let unsubscribeFns = [];
 let globalUnsubscribeFns = [];
 
+// Ayrılan çalışanlar: kayıtları korunur, liste/seçim ekranlarında gösterilmez
+const INACTIVE_MEMBER_IDS = ['dilan'];
+const ACTIVE_TEAM = TEAM_DEF.filter(m => !INACTIVE_MEMBER_IDS.includes(m.id));
+
 TEAM_DEF.forEach(m => {
   liveData[m.id] = {};
   m.fields.forEach(f => { liveData[m.id][f.key] = { actual: 0, target: 0 }; });

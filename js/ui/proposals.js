@@ -79,7 +79,7 @@ function populatePreparedBy() {
 
   if (currentUser.memberId === 'admin') {
     select.innerHTML += `<option value="admin">Hüseyin Kubur</option>`;
-    TEAM_DEF.forEach(m => {
+    ACTIVE_TEAM.forEach(m => {
       if (m.dept === 'Satış') {
         select.innerHTML += `<option value="${m.id}">${m.name}</option>`;
       }
@@ -905,7 +905,7 @@ function populateProposalFilters() {
   if (memSel && memSel.options.length <= 1) {
     memSel.innerHTML = '<option value="all">👤 Tüm Temsilciler</option>' +
       '<option value="admin">Hüseyin Kubur</option>' +
-      TEAM_DEF.filter(m => m.dept === 'Satış').map(m => `<option value="${m.id}">${m.name}</option>`).join('');
+      ACTIVE_TEAM.filter(m => m.dept === 'Satış').map(m => `<option value="${m.id}">${m.name}</option>`).join('');
   }
 }
 

@@ -499,7 +499,7 @@ function openManualCustomerModal() {
   const select = document.getElementById('manCustMemberSelect');
   if (select) {
     select.innerHTML = '<option value="admin">Hüseyin Kubur</option>';
-    TEAM_DEF.forEach(m => {
+    ACTIVE_TEAM.forEach(m => {
       select.innerHTML += `<option value="${m.id}">${m.name}</option>`;
     });
     if (currentUser) {

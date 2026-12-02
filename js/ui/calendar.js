@@ -119,7 +119,7 @@ function renderCalendar() {
   document.getElementById('calMonthTitle').textContent = TR_MONTHS[calMonth] + ' ' + calYear;
 
   const legend = document.getElementById('calLegend');
-  legend.innerHTML = TEAM_DEF.map(m => {
+  legend.innerHTML = ACTIVE_TEAM.map(m => {
     const c = MEMBER_COLORS[m.id];
     return `<div class="cal-legend-item"><div class="cal-legend-dot" style="background:${c?.border || '#ccc'}"></div>${m.name}</div>`;
   }).join('');

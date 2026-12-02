@@ -151,9 +151,12 @@ function renderTeam() {
   const canViewAll = currentUser && (currentUser.role === 'admin' || currentUser.role === 'viewer');
 
   // Gizlilik Kuralı: Yönetici ve İzleyici TÜM ekibi görsün; temsilci sadece kendini görsün
-  const visibleMembers = canViewAll
+  // Ayrılan çalışanların kartı gösterilmez (aktiviteleri ve verileri korunur)
+  const INACTIVE_CARD_IDS = ['dilan'];
+  const visibleMembers = (canViewAll
     ? TEAM_DEF
-    : TEAM_DEF.filter(m => currentUser && m.id === currentUser.memberId);
+    : TEAM_DEF.filter(m => currentUser && m.id === currentUser.memberId)
+  ).filter(m => !INACTIVE_CARD_IDS.includes(m.id));
 
   visibleMembers.forEach((m, i) => {
     const canAdd = canAddActivity(m.id);

@@ -463,7 +463,7 @@ function collectProposalFormData() {
 function createActivityForProposal(p) {
   try {
     if (p.docMode === 'contract') return;
-    const m = TEAM_DEF.find(x => x.id === p.memberId);
+    const m = [p.memberId, p.creatorId].map(id => TEAM_DEF.find(x => x.id === id && x.fields.some(f => f.key === 'teklif'))).find(Boolean); // hazırlayan takipte değilse (örn. yönetici) teklifi giren kişiye yaz
     if (!m || !m.fields.some(f => f.key === 'teklif')) return; // aktivite takibi olmayan üyeler için atla
     const f = m.fields.find(x => x.key === 'teklif');
     const now = new Date();

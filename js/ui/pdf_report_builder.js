@@ -60,14 +60,14 @@ async function generateExecutivePresentationPDF(reportType = 'executive') {
   const wlTotal = currentMonthWlList.reduce((sum, w) => sum + (parseFloat(w.totalPrice || (parseFloat(w.qty || 0) * parseFloat(w.unitPrice || 0))) || 0), 0);
   const grandTotalHacim = newProjTotal + onetimeProjTotal + wlTotal;
 
-  const proposalsTotal = currentMonthProposals.reduce((sum, p) => sum + (parseFloat(p.grandTotal || p.totalAmount || p.total) || 0), 0);
+  const proposalsTotal = currentMonthProposals.reduce((sum, p) => sum + ((p.currency === 'USD' ? 0 : (parseFloat(p.grandTotal || p.totalAmount || p.total) || 0))), 0);
 
   const totalCRMCount = activitiesList.length;
   const teamMembers = (typeof ACTIVE_TEAM !== 'undefined') ? ACTIVE_TEAM : [];
 
   // Teklif durum özeti & iptaller (sayfa 4)
   const stDefs = [['Gönderildi','#3b82f6'],['Kabul Edildi','#10b981'],['Reddedildi','#ef4444'],['Beklemede','#f59e0b']];
-  const propAmt = p => parseFloat(p.grandTotal || p.totalAmount || p.total) || 0;
+  const propAmt = p => (p.currency === 'USD' ? 0 : (parseFloat(p.grandTotal || p.totalAmount || p.total) || 0));
   const stStats = stDefs.map(([s, col]) => {
     const l = currentMonthProposals.filter(p => (p.status || 'Gönderildi') === s);
     return { s, col, n: l.length, amt: l.reduce((a, p) => a + propAmt(p), 0) };
@@ -111,7 +111,7 @@ async function generateExecutivePresentationPDF(reportType = 'executive') {
             <th style="padding:6px 8px; text-align:right; font-size:9px; text-transform:uppercase;">Tutar (TL)</th>
           </tr></thead>
           <tbody>
-            ${chunk.length ? chunk.map((pr, idx) => { const st = pr.status || 'Gönderildi'; return `<tr style="border-bottom:1px solid #f3e8ff; background:${idx%2===0?'#ffffff':'#faf5ff'};"><td style="padding:6px 8px; font-weight:700; color:#6b21a8;">${pr.proposalNo || pr.id || '—'}</td><td style="padding:6px 8px; font-weight:600;">${pr.company || '—'}</td><td style="padding:6px 8px;">${pr.contactPerson || '—'}</td><td style="padding:6px 8px; text-align:center;">${pr.date || '—'}</td><td style="padding:6px 8px; text-align:center; font-weight:700; color:${propStColor[st] || '#64748b'};">${st}</td><td style="padding:6px 8px; text-align:right; font-weight:700; color:#7c3aed;">${(parseFloat(pr.grandTotal || pr.totalAmount || pr.total) || 0).toLocaleString('tr-TR')} ₺</td></tr>`; }).join('') : `<tr><td colspan="6" style="padding:10px; text-align:center; color:#94a3b8;">${activeMonthName} döneminde kayıtlı teklif bulunmuyor.</td></tr>`}
+            ${chunk.length ? chunk.map((pr, idx) => { const st = pr.status || 'Gönderildi'; return `<tr style="border-bottom:1px solid #f3e8ff; background:${idx%2===0?'#ffffff':'#faf5ff'};"><td style="padding:6px 8px; font-weight:700; color:#6b21a8;">${pr.proposalNo || pr.id || '—'}</td><td style="padding:6px 8px; font-weight:600;">${pr.company || '—'}</td><td style="padding:6px 8px;">${pr.contactPerson || '—'}</td><td style="padding:6px 8px; text-align:center;">${pr.date || '—'}</td><td style="padding:6px 8px; text-align:center; font-weight:700; color:${propStColor[st] || '#64748b'};">${st}</td><td style="padding:6px 8px; text-align:right; font-weight:700; color:#7c3aed;">${(parseFloat(pr.grandTotal || pr.totalAmount || pr.total) || 0).toLocaleString('tr-TR')} ${pr.currency === 'USD' ? '$' : '₺'}</td></tr>`; }).join('') : `<tr><td colspan="6" style="padding:10px; text-align:center; color:#94a3b8;">${activeMonthName} döneminde kayıtlı teklif bulunmuyor.</td></tr>`}
           </tbody>
         </table>
       </div>

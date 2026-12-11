@@ -94,6 +94,7 @@ function populatePreparedBy() {
 
 /* ── FORM RESET ── */
 function resetProposalForm() {
+  const _cs = document.getElementById('propCurrency'); if (_cs) _cs.value = 'TRY';
   const form = document.getElementById('proposalForm');
   if (form) form.reset();
 
@@ -279,10 +280,10 @@ function addProposalItemRow(itemData = null) {
       <input type="number" class="modal-input prop-item-qty" value="${qty}" min="1" oninput="calculateRowTotal(this)" required>
     </div>
     <div style="flex:1; min-width:100px;">
-      <input type="number" class="modal-input prop-item-price" placeholder="Birim Fiyat (₺)" value="${price}" min="0" step="0.01" oninput="calculateRowTotal(this)" required>
+      <input type="number" class="modal-input prop-item-price" placeholder="Birim Fiyat" value="${price}" min="0" step="0.01" oninput="calculateRowTotal(this)" required>
     </div>
     <div style="flex:1; min-width:110px; display:flex; align-items:center; justify-content:space-between; padding-left:0.5rem;">
-      <span class="prop-item-total" style="font-weight:700; color:var(--ink2);">${itemData ? (itemData.total || 0).toLocaleString('tr-TR', {minimumFractionDigits:2}) + ' ₺' : '0.00 ₺'}</span>
+      <span class="prop-item-total" style="font-weight:700; color:var(--ink2);">${itemData ? (itemData.total || 0).toLocaleString('tr-TR', {minimumFractionDigits:2}) + ' ' + curSym() : '0.00 ' + curSym()}</span>
       <button type="button" title="Yukarı taşı" class="modal-cancel" style="padding:0.3rem 0.5rem; border-radius:6px; cursor:pointer;" onclick="moveProposalItemRow(this,-1)">▲</button>
       <button type="button" title="Aşağı taşı" class="modal-cancel" style="padding:0.3rem 0.5rem; border-radius:6px; cursor:pointer;" onclick="moveProposalItemRow(this,1)">▼</button>
       <button type="button" class="modal-cancel" style="background:#e63946; color:white; border:none; padding:0.35rem 0.65rem; border-radius:6px; cursor:pointer;" onclick="removeProposalItemRow(this)">Sil</button>
@@ -310,13 +311,21 @@ function removeProposalItemRow(btn) {
   calculateProposalGrandTotal();
 }
 
+/* ── PARA BİRİMİ ── */
+function curSymOf(cur) { return cur === 'USD' ? '$' : '₺'; }
+function curSym() { return curSymOf(document.getElementById('propCurrency')?.value); }
+function refreshPropCurrency() {
+  document.querySelectorAll('.proposal-item-row .prop-item-price').forEach(inp => calculateRowTotal(inp));
+  calculateProposalGrandTotal();
+}
+
 function calculateRowTotal(input) {
   const row = input.closest('.proposal-item-row');
   const qty   = parseFloat(row.querySelector('.prop-item-qty').value)   || 0;
   const price = parseFloat(row.querySelector('.prop-item-price').value) || 0;
   const totalSpan = row.querySelector('.prop-item-total');
   const total = qty * price;
-  totalSpan.textContent = total.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺';
+  totalSpan.textContent = total.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + curSym();
   calculateProposalGrandTotal();
 }
 
@@ -355,15 +364,15 @@ function calculateProposalGrandTotal() {
   const grandTotalEl = document.getElementById('propGrandTotalText');
   const vatLabelEl   = document.getElementById('propVatLabel');
 
-  if (subtotalEl)   subtotalEl.textContent   = subtotal.toLocaleString('tr-TR', {minimumFractionDigits:2,maximumFractionDigits:2}) + ' ₺';
-  if (vatEl)        vatEl.textContent         = '0.00 ₺';
+  if (subtotalEl)   subtotalEl.textContent   = subtotal.toLocaleString('tr-TR', {minimumFractionDigits:2,maximumFractionDigits:2}) + ' ' + curSym();
+  if (vatEl)        vatEl.textContent         = '0.00 ' + curSym();
   if (vatLabelEl)   vatLabelEl.textContent    = 'KDV:';
   if (grandTotalEl) {
     if (propType === 'itemized_no_total') {
       grandTotalEl.textContent = 'Toplamsız (Sadece Kalemler)';
       grandTotalEl.style.fontSize = '0.9rem';
     } else {
-      grandTotalEl.textContent = grandTotal.toLocaleString('tr-TR', {minimumFractionDigits:2,maximumFractionDigits:2}) + ' ₺';
+      grandTotalEl.textContent = grandTotal.toLocaleString('tr-TR', {minimumFractionDigits:2,maximumFractionDigits:2}) + ' ' + curSym();
       grandTotalEl.style.fontSize = '';
     }
   }
@@ -437,6 +446,7 @@ function collectProposalFormData() {
     footnoteType,
     proposalType: propType,
     docMode: propMode,
+    currency: document.getElementById('propCurrency')?.value || 'TRY',
     packagePrice,
     packageTitle,
     packageNote,
@@ -447,6 +457,33 @@ function collectProposalFormData() {
     creatorId:     currentUser.memberId || 'admin',
     creatorName:   currentUser.name,
   };
+}
+
+/* ── TEKLİF KAYDEDİLİNCE OTOMATİK AKTİVİTE ── */
+function createActivityForProposal(p) {
+  try {
+    if (p.docMode === 'contract') return;
+    const m = TEAM_DEF.find(x => x.id === p.memberId);
+    if (!m || !m.fields.some(f => f.key === 'teklif')) return; // aktivite takibi olmayan üyeler için atla
+    const f = m.fields.find(x => x.key === 'teklif');
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const date = p.date || `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const timeStart = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    const end = new Date(now.getTime() + 30 * 60000);
+    const timeEnd = `${pad(end.getHours())}:${pad(end.getMinutes())}`;
+    const price = Math.round(Number(p.grandTotal) || 0);
+    const sym = curSymOf(p.currency);
+    const desc = `Teklif hazırlandı${p.proposalNo ? ' (' + p.proposalNo + ')' : ''}${p.proposalType === 'itemized_no_total' ? '' : ' — ' + price.toLocaleString('tr-TR') + ' ' + sym}`;
+    db.collection('activities').add({
+      memberId: m.id, memberName: m.name, memberInitials: m.initials,
+      memberColor: m.deptColor, memberBg: m.avatarBg, dept: m.dept,
+      fieldKey: 'teklif', fieldLabel: f.label, fieldEmoji: f.emoji,
+      company: p.company, status: 'Tamamlandı', desc, nextStep: '', vip: false,
+      date, timeStart, timeEnd, period: currentPeriod, createdAt: new Date().toISOString(),
+      isOkr: false, value: p.currency === 'USD' ? 0 : price, auto: true, proposalId: p.id || ''
+    }).catch(e => console.error('Otomatik aktivite hatası:', e));
+  } catch (e) { console.error('Otomatik aktivite hatası:', e); }
 }
 
 /* ── SAVE OR UPDATE ── */
@@ -479,6 +516,7 @@ function saveAndDownloadProposal() {
     .then(docRef => {
       showToast('Teklif kaydedildi ve PDF hazırlanıyor!', 'success');
       proposalData.id = docRef.id;
+      createActivityForProposal(proposalData);
       generateProposalPDF(proposalData);
       resetProposalForm();
       populatePreparedBy();
@@ -545,6 +583,7 @@ function enterEditMode(id) {
   setVal('propPackageTitle', prop.packageTitle || 'PAKET FİYATI');
   setVal('propPackageNote', prop.packageNote || '');
 
+  const curSel = document.getElementById('propCurrency'); if (curSel) curSel.value = prop.currency || 'TRY';
   // VAT option
   const vatRadios = document.querySelectorAll('input[name="propVatOption"]');
   vatRadios.forEach(r => { r.checked = r.value === prop.vatOption; });
@@ -697,7 +736,7 @@ function buildAndSavePDF(data, logoDataUrl) {
           <strong>${item.name}</strong>
           ${item.desc ? `<br><span style="color:#64748b; font-size:11px; font-weight:normal; display:block; margin-top:3px; line-height:1.5">${formatPropDesc(item.desc)}</span>` : ''}
         </div>
-        <div style="width:150px; text-align:right; font-weight:700; color:#0f172a; font-size:13px;">${Number(item.price).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})} ₺</div>
+        <div style="width:150px; text-align:right; font-weight:700; color:#0f172a; font-size:13px;">${Number(item.price).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})} ${curSymOf(data.currency)}</div>
       </div>
     `).join('');
 
@@ -725,7 +764,7 @@ function buildAndSavePDF(data, logoDataUrl) {
           <!-- Price Body -->
           <div style="flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center; padding:20px; text-align:center; box-sizing:border-box;">
             <div style="font-size:11px; text-transform:uppercase; color:#64748b; font-weight:700; margin-bottom:6px; width:100%;">${data.packageTitle || 'PAKET FİYATI'}</div>
-            <div style="font-size:18px; color:#f24f00; font-weight:900; white-space:nowrap; width:100%;">${Number(data.packagePrice).toLocaleString('tr-TR', {minimumFractionDigits:2,maximumFractionDigits:2})} ₺</div>
+            <div style="font-size:18px; color:#f24f00; font-weight:900; white-space:nowrap; width:100%;">${Number(data.packagePrice).toLocaleString('tr-TR', {minimumFractionDigits:2,maximumFractionDigits:2})} ${curSymOf(data.currency)}</div>
           </div>
         </div>
       </div>
@@ -737,8 +776,8 @@ function buildAndSavePDF(data, logoDataUrl) {
         <td style="padding:10px 8px; font-weight:600; vertical-align:top">${idx+1}. ${item.name}</td>
         <td style="padding:10px 8px; color:#64748b; vertical-align:top; font-size:12px; line-height:1.5">${formatPropDesc(item.desc) || '—'}</td>
         <td style="padding:10px 8px; text-align:center; vertical-align:top">${item.qty}</td>
-        <td style="padding:10px 8px; text-align:right; vertical-align:top">${Number(item.price).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})} ₺</td>
-        <td style="padding:10px 8px; text-align:right; vertical-align:top; font-weight:700">${Number(item.total).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})} ₺</td>
+        <td style="padding:10px 8px; text-align:right; vertical-align:top">${Number(item.price).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})} ${curSymOf(data.currency)}</td>
+        <td style="padding:10px 8px; text-align:right; vertical-align:top; font-weight:700">${Number(item.total).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})} ${curSymOf(data.currency)}</td>
       </tr>
     `).join('');
 
@@ -746,7 +785,7 @@ function buildAndSavePDF(data, logoDataUrl) {
       <tr>
         <td colspan="3" style="border:none"></td>
         <td style="padding:12px 8px; text-align:right; font-weight:800; color:#ffffff; background:#0d1f61; font-size:14px; border-top:2px solid #cbd5e1">Genel Toplam:</td>
-        <td style="padding:12px 8px; text-align:right; font-weight:800; color:#ffffff; background:#f24f00; font-size:14px; border-top:2px solid #cbd5e1">${Number(data.grandTotal).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})} ₺</td>
+        <td style="padding:12px 8px; text-align:right; font-weight:800; color:#ffffff; background:#f24f00; font-size:14px; border-top:2px solid #cbd5e1">${Number(data.grandTotal).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})} ${curSymOf(data.currency)}</td>
       </tr>
     `;
 
@@ -1005,8 +1044,8 @@ function renderProposalsList() {
       ? `<button class="crm-action-btn" data-prop-id="${p.id}" title="Bu teklifi yeni bir kurum için kopyala" style="background:var(--surface); border:1px solid var(--border); color:var(--ink2); padding:0.3rem 0.6rem; border-radius:6px; font-size:0.75rem; cursor:pointer; margin-right:4px" onclick="event.stopPropagation(); duplicateProposal(this.getAttribute('data-prop-id'))">📋 Yinele</button>`
       : '';
     const priceDisplay = p.proposalType === 'itemized_no_total'
-      ? `${Number(p.grandTotal).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})} ₺ <span style="font-size:0.65rem; font-weight:600; color:var(--ink3); display:block;">(Kalem Bazlı / Toplamsız)</span>`
-      : `${Number(p.grandTotal).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})} ₺`;
+      ? `${Number(p.grandTotal).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})} ${curSymOf(p.currency)} <span style="font-size:0.65rem; font-weight:600; color:var(--ink3); display:block;">(Kalem Bazlı / Toplamsız)</span>`
+      : `${Number(p.grandTotal).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})} ${curSymOf(p.currency)}`;
     return `
       <tr>
         <td style="font-weight:700; font-family:monospace; font-size:0.78rem">${teklif_no}</td>

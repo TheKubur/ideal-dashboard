@@ -1095,6 +1095,13 @@
           <!-- Özet Kartı -->
           <div class="offer-only" style="background:var(--surface); border-radius:20px; border:1px solid var(--border); padding:1.5rem; box-shadow:var(--shadow);">
             <div style="font-family:'Bebas Neue',sans-serif; font-size:1.3rem; letter-spacing:0.08em; color:var(--ink); margin-bottom:1rem; border-bottom:1px solid var(--border); padding-bottom:0.5rem;">📊 Teklif Özeti</div>
+            <div style="display:flex; align-items:center; gap:0.6rem; margin-bottom:0.9rem;">
+              <label class="modal-label" style="margin:0;" for="propCurrency">Para Birimi</label>
+              <select id="propCurrency" class="modal-select" style="width:auto; margin:0;" onchange="refreshPropCurrency()">
+                <option value="TRY">₺ TL</option>
+                <option value="USD">$ USD</option>
+              </select>
+            </div>
             
             <div style="background:var(--bg); border:1px solid var(--border); border-radius:12px; padding:1.25rem; display:flex; flex-direction:column; gap:0.6rem;">
               <!-- Hidden KDV inputs to maintain script compatibility -->
@@ -1334,11 +1341,11 @@
   <script src="js/ui/glow.js?v=4.0"></script>
   <script src="js/ui/chatbot.js?v=4.0"></script>
   <script src="js/ideal_data_logo.js?v=4.0"></script>
-  <script src="js/ui/proposals.js?v=17.6"></script>
+  <script src="js/ui/proposals.js?v=17.7"></script>
   <script src="js/ui/cancellations.js?v=17.4"></script>
   <script src="js/data/price_seed.js?v=1.0"></script>
   <script src="js/ui/pricebook.js?v=1.2"></script>
-  <script src="js/ui/pdf_report_builder.js?v=17.4"></script>
+  <script src="js/ui/pdf_report_builder.js?v=17.5"></script>
 
   <!-- INIT -->
   <script src="js/main.js?v=4.0"></script>

@@ -265,7 +265,7 @@ function addProposalItemRow(itemData = null) {
 
   const name  = itemData?.name  || '';
   const desc  = itemData?.desc  || '';
-  const qty   = itemData?.qty   ?? 1;
+  const period = itemData?.period || 'Aylık';
   const price = itemData?.price ?? '';
 
   div.innerHTML = `
@@ -276,14 +276,13 @@ function addProposalItemRow(itemData = null) {
       ${propFormatBar('.prop-item-desc')}
       <textarea class="modal-input prop-item-desc" rows="2" placeholder="Açıklama (Satır satır veya * ile yazabilirsiniz)" style="resize:vertical; min-height:38px; font-family:'Outfit',sans-serif; font-size:0.85rem; padding:0.45rem 0.6rem; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--ink); width:100%; box-sizing:border-box;">${desc}</textarea>
     </div>
-    <div style="flex:0.5; min-width:60px;">
-      <input type="number" class="modal-input prop-item-qty" value="${qty}" min="1" oninput="calculateRowTotal(this)" required>
+    <div style="flex:0.9; min-width:110px;">
+      <select class="modal-select prop-item-period" style="margin:0; padding:0.45rem 0.4rem; font-size:0.82rem;"><option value="Aylık"${period === 'Aylık' ? ' selected' : ''}>Aylık</option><option value="Tek Seferlik"${period === 'Tek Seferlik' ? ' selected' : ''}>Tek Seferlik</option></select>
     </div>
     <div style="flex:1; min-width:100px;">
       <input type="number" class="modal-input prop-item-price" placeholder="Birim Fiyat" value="${price}" min="0" step="0.01" oninput="calculateRowTotal(this)" required>
     </div>
     <div style="flex:1; min-width:110px; display:flex; align-items:center; justify-content:space-between; padding-left:0.5rem;">
-      <span class="prop-item-total" style="font-weight:700; color:var(--ink2);">${itemData ? (itemData.total || 0).toLocaleString('tr-TR', {minimumFractionDigits:2}) + ' ' + curSym() : '0.00 ' + curSym()}</span>
       <button type="button" title="Yukarı taşı" class="modal-cancel" style="padding:0.3rem 0.5rem; border-radius:6px; cursor:pointer;" onclick="moveProposalItemRow(this,-1)">▲</button>
       <button type="button" title="Aşağı taşı" class="modal-cancel" style="padding:0.3rem 0.5rem; border-radius:6px; cursor:pointer;" onclick="moveProposalItemRow(this,1)">▼</button>
       <button type="button" class="modal-cancel" style="background:#e63946; color:white; border:none; padding:0.35rem 0.65rem; border-radius:6px; cursor:pointer;" onclick="removeProposalItemRow(this)">Sil</button>
@@ -321,11 +320,11 @@ function refreshPropCurrency() {
 
 function calculateRowTotal(input) {
   const row = input.closest('.proposal-item-row');
-  const qty   = parseFloat(row.querySelector('.prop-item-qty').value)   || 0;
+  const qty   = 1;
   const price = parseFloat(row.querySelector('.prop-item-price').value) || 0;
   const totalSpan = row.querySelector('.prop-item-total');
   const total = qty * price;
-  totalSpan.textContent = total.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + curSym();
+  if (totalSpan) totalSpan.textContent = total.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + curSym();
   calculateProposalGrandTotal();
 }
 
@@ -344,7 +343,7 @@ function calculateProposalGrandTotal() {
   const rows = document.querySelectorAll('.proposal-item-row');
   let itemsSubtotal = 0;
   rows.forEach(row => {
-    const qty   = parseFloat(row.querySelector('.prop-item-qty')?.value)   || 0;
+    const qty   = 1;
     const price = parseFloat(row.querySelector('.prop-item-price')?.value) || 0;
     itemsSubtotal += qty * price;
   });
@@ -403,14 +402,13 @@ function collectProposalFormData() {
   for (let row of itemRows) {
     const name  = row.querySelector('.prop-item-name').value.trim();
     const desc  = row.querySelector('.prop-item-desc').value.trim();
-    const qty   = parseFloat(row.querySelector('.prop-item-qty').value) || 0;
+    const qty   = 1; const period = row.querySelector('.prop-item-period')?.value || 'Aylık';
     const price = parseFloat(row.querySelector('.prop-item-price').value) || 0;
     if (!name)    { showToast('Ürün / hizmet adı boş bırakılamaz!', 'warning'); return null; }
-    if (qty <= 0) { showToast("Miktar 0'dan büyük olmalıdır!", 'warning'); return null; }
     if (price < 0){ showToast('Birim fiyat negatif olamaz!', 'warning'); return null; }
     const total = qty * price;
     subtotal += total;
-    items.push({ name, desc, qty, price, total });
+    items.push({ name, desc, qty, period, price, total });
   }
 
   const propType = propMode === 'contract' ? 'itemized_no_total' : (document.getElementById('propType')?.value || 'standard');
@@ -775,15 +773,14 @@ function buildAndSavePDF(data, logoDataUrl) {
       <tr style="border-bottom:1px solid #e2e8f0; background:${idx%2===0?'#ffffff':'#f8fafc'}">
         <td style="padding:10px 8px; font-weight:600; vertical-align:top">${idx+1}. ${item.name}</td>
         <td style="padding:10px 8px; color:#64748b; vertical-align:top; font-size:12px; line-height:1.5">${formatPropDesc(item.desc) || '—'}</td>
-        <td style="padding:10px 8px; text-align:center; vertical-align:top">${item.qty}</td>
+        <td style="padding:10px 8px; text-align:center; vertical-align:top">${item.period || '—'}</td>
         <td style="padding:10px 8px; text-align:right; vertical-align:top">${Number(item.price).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})} ${curSymOf(data.currency)}</td>
-        <td style="padding:10px 8px; text-align:right; vertical-align:top; font-weight:700">${Number(item.total).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})} ${curSymOf(data.currency)}</td>
       </tr>
     `).join('');
 
     const grandTotalRowHtml = isItemizedNoTotal ? '' : `
       <tr>
-        <td colspan="3" style="border:none"></td>
+        <td colspan="2" style="border:none"></td>
         <td style="padding:12px 8px; text-align:right; font-weight:800; color:#ffffff; background:#0d1f61; font-size:14px; border-top:2px solid #cbd5e1">Genel Toplam:</td>
         <td style="padding:12px 8px; text-align:right; font-weight:800; color:#ffffff; background:#f24f00; font-size:14px; border-top:2px solid #cbd5e1">${Number(data.grandTotal).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})} ${curSymOf(data.currency)}</td>
       </tr>
@@ -795,9 +792,8 @@ function buildAndSavePDF(data, logoDataUrl) {
           <tr style="background:#0d1f61; color:#ffffff">
             <th style="padding:12px 8px; text-align:left; font-weight:700; font-size:12px">Ürün / Hizmet</th>
             <th style="padding:12px 8px; text-align:left; font-weight:700; font-size:12px">Açıklama</th>
-            <th style="padding:12px 8px; text-align:center; font-weight:700; font-size:12px; width:55px">Miktar</th>
+            <th style="padding:12px 8px; text-align:center; font-weight:700; font-size:12px; width:100px">Periyot</th>
             <th style="padding:12px 8px; text-align:right; font-weight:700; font-size:12px; width:110px">Birim Fiyat</th>
-            <th style="padding:12px 8px; text-align:right; font-weight:700; font-size:12px; width:120px">Toplam</th>
           </tr>
         </thead>
         <tbody>

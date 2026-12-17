@@ -1064,11 +1064,23 @@
 
           <div style="font-family:'Bebas Neue',sans-serif; font-size:1.3rem; letter-spacing:0.08em; color:var(--ink); margin-bottom:1rem; margin-top:2rem; border-bottom:1px solid var(--border); padding-bottom:0.5rem;">📦 Ürünler / Hizmetler</div>
           
+          <input type="text" id="propGroup1Title" class="modal-input" placeholder="1. bölüm başlığı (opsiyonel, örn: Temel Hizmetler)" style="display:none; margin-bottom:0.75rem;">
           <div id="propItemsContainer" style="display:flex; flex-direction:column; gap:0.75rem;">
             <!-- Dinamik satırlar buraya eklenecek -->
           </div>
           
           <button type="button" class="add-activity-btn" style="margin-top: 1rem; width: auto; padding:0.6rem 1.2rem;" onclick="addProposalItemRow()">+ Yeni Satır Ekle</button>
+          <button type="button" id="btnAddItemsBlock2" class="add-activity-btn" style="margin-top: 1rem; margin-left: 0.5rem; width: auto; padding:0.6rem 1.2rem; background:transparent; color:var(--ink); border:1px dashed var(--border);" onclick="toggleItemsBlock2(true)">+ Bir Ürünler / Hizmetler Bölümü Daha Ekle</button>
+
+          <div id="propItemsBlock2" style="display:none; margin-top:2rem;">
+            <div style="font-family:'Bebas Neue',sans-serif; font-size:1.3rem; letter-spacing:0.08em; color:var(--ink); margin-bottom:0.75rem; border-bottom:1px solid var(--border); padding-bottom:0.5rem; display:flex; justify-content:space-between; align-items:center;">
+              <span>📦 Ürünler / Hizmetler (2. Bölüm)</span>
+              <button type="button" class="modal-cancel" style="background:#e63946; color:white; border:none; padding:0.3rem 0.7rem; border-radius:6px; cursor:pointer; font-family:'Outfit',sans-serif; font-size:0.8rem; letter-spacing:0;" onclick="toggleItemsBlock2(false)">Bölümü Kaldır</button>
+            </div>
+            <input type="text" id="propGroup2Title" class="modal-input" placeholder="2. bölüm başlığı (opsiyonel, örn: Ek Hizmetler)" style="margin-bottom:0.75rem;">
+            <div id="propItemsContainer2" style="display:flex; flex-direction:column; gap:0.75rem;"></div>
+            <button type="button" class="add-activity-btn" style="margin-top: 1rem; width: auto; padding:0.6rem 1.2rem;" onclick="addProposalItemRow(null, 2)">+ Yeni Satır Ekle</button>
+          </div>
         </div>
 
         <!-- SAĞ SÜTUN: ÖZET, NOTLAR VE BUTON -->
@@ -1341,7 +1353,7 @@
   <script src="js/ui/glow.js?v=4.0"></script>
   <script src="js/ui/chatbot.js?v=4.0"></script>
   <script src="js/ideal_data_logo.js?v=4.0"></script>
-  <script src="js/ui/proposals.js?v=17.9"></script>
+  <script src="js/ui/proposals.js?v=18.0"></script>
   <script src="js/ui/cancellations.js?v=17.4"></script>
   <script src="js/data/price_seed.js?v=1.0"></script>
   <script src="js/ui/pricebook.js?v=1.2"></script>

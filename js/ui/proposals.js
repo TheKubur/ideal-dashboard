@@ -106,6 +106,9 @@ function resetProposalForm() {
     itemsContainer.innerHTML = '';
     addProposalItemRow();
   }
+  toggleItemsBlock2(false);
+  const _g1 = document.getElementById('propGroup1Title'); if (_g1) _g1.value = '';
+  const _g2 = document.getElementById('propGroup2Title'); if (_g2) _g2.value = '';
 
   const customInput = document.getElementById('propCompanyCustom');
   if (customInput) { customInput.classList.add('hidden'); customInput.value = ''; }
@@ -256,8 +259,22 @@ function propWrapSelection(btn, targetSelector, marker) {
 window.propWrapSelection = propWrapSelection;
 
 /* ── ITEM ROWS ── */
-function addProposalItemRow(itemData = null) {
-  const container = document.getElementById('propItemsContainer');
+function toggleItemsBlock2(show) {
+  const block = document.getElementById('propItemsBlock2');
+  const btn = document.getElementById('btnAddItemsBlock2');
+  const t1 = document.getElementById('propGroup1Title');
+  const c2 = document.getElementById('propItemsContainer2');
+  if (!block) return;
+  block.style.display = show ? 'block' : 'none';
+  if (btn) btn.style.display = show ? 'none' : '';
+  if (t1) t1.style.display = show ? '' : 'none';
+  if (show) { if (c2 && !c2.children.length) addProposalItemRow(null, 2); }
+  else { if (c2) c2.innerHTML = ''; calculateProposalGrandTotal(); }
+}
+window.toggleItemsBlock2 = toggleItemsBlock2;
+
+function addProposalItemRow(itemData = null, group = 1) {
+  const container = document.getElementById(group === 2 ? 'propItemsContainer2' : 'propItemsContainer');
   if (!container) return;
 
   const div = document.createElement('div');
@@ -304,8 +321,8 @@ window.moveProposalItemRow = moveProposalItemRow;
 
 function removeProposalItemRow(btn) {
   const row = btn.closest('.proposal-item-row');
-  const container = document.getElementById('propItemsContainer');
-  if (container.children.length <= 1) { showToast('En az bir ürün veya hizmet satırı bulunmalıdır.', 'warning'); return; }
+  const container = row.parentNode;
+  if (container.id === 'propItemsContainer' && container.children.length <= 1) { showToast('En az bir ürün veya hizmet satırı bulunmalıdır.', 'warning'); return; }
   row.remove();
   calculateProposalGrandTotal();
 }
@@ -408,7 +425,7 @@ function collectProposalFormData() {
     if (price < 0){ showToast('Birim fiyat negatif olamaz!', 'warning'); return null; }
     const total = qty * price;
     subtotal += total;
-    items.push({ name, desc, qty, period, price, total });
+    items.push({ name, desc, qty, period, price, total, group: row.closest('#propItemsContainer2') ? 2 : 1 });
   }
 
   const propType = propMode === 'contract' ? 'itemized_no_total' : (document.getElementById('propType')?.value || 'standard');
@@ -445,6 +462,8 @@ function collectProposalFormData() {
     proposalType: propType,
     docMode: propMode,
     currency: document.getElementById('propCurrency')?.value || 'TRY',
+    groupTitle1: (document.getElementById('propGroup1Title')?.value || '').trim(),
+    groupTitle2: (document.getElementById('propGroup2Title')?.value || '').trim(),
     packagePrice,
     packageTitle,
     packageNote,
@@ -480,6 +499,14 @@ function createActivityForProposal(p) {
       company: p.company, status: 'Tamamlandı', desc, nextStep: '', vip: false,
       date, timeStart, timeEnd, period: currentPeriod, createdAt: new Date().toISOString(),
       isOkr: false, value: p.currency === 'USD' ? 0 : price, auto: true, proposalId: p.id || ''
+    }).then(() => {
+      // Ekip kartı sayacı 'dashboard' koleksiyonundan okunur; manuel aktivite eklemedeki gibi güncelle
+      if (liveData[m.id] && liveData[m.id].teklif) {
+        liveData[m.id].teklif.actual = (liveData[m.id].teklif.actual || 0) + 1;
+        const dashData = { memberId: m.id, period: currentPeriod, updatedAt: new Date().toISOString() };
+        m.fields.forEach(fl => { dashData[fl.key] = liveData[m.id][fl.key]; });
+        return db.collection('dashboard').doc(`${currentPeriod}_${m.id}`).set(dashData);
+      }
     }).catch(e => console.error('Otomatik aktivite hatası:', e));
   } catch (e) { console.error('Otomatik aktivite hatası:', e); }
 }
@@ -602,7 +629,18 @@ function enterEditMode(id) {
   const itemsContainer = document.getElementById('propItemsContainer');
   if (itemsContainer) {
     itemsContainer.innerHTML = '';
-    (prop.items || []).forEach(item => addProposalItemRow(item));
+    const _items = prop.items || [];
+    const hasG2 = _items.some(i => i.group === 2);
+    _items.filter(i => i.group !== 2).forEach(item => addProposalItemRow(item, 1));
+    if (!_items.some(i => i.group !== 2)) addProposalItemRow(null, 1);
+    toggleItemsBlock2(false);
+    if (hasG2) {
+      toggleItemsBlock2(true);
+      document.getElementById('propItemsContainer2').innerHTML = '';
+      _items.filter(i => i.group === 2).forEach(item => addProposalItemRow(item, 2));
+    }
+    const _t1 = document.getElementById('propGroup1Title'); if (_t1) _t1.value = prop.groupTitle1 || '';
+    const _t2 = document.getElementById('propGroup2Title'); if (_t2) _t2.value = prop.groupTitle2 || '';
   }
 
   calculateProposalGrandTotal();
@@ -769,14 +807,14 @@ function buildAndSavePDF(data, logoDataUrl) {
     `;
   } else {
     // Standard Table layout
-    const itemsRowsHtml = data.items.map((item, idx) => `
+    const rowsFor = (list, off) => list.map((item, i) => { const idx = i + off; return `
       <tr style="border-bottom:1px solid #e2e8f0; background:${idx%2===0?'#ffffff':'#f8fafc'}">
         <td style="padding:10px 8px; font-weight:600; vertical-align:top">${idx+1}. ${item.name}</td>
         <td style="padding:10px 8px; color:#64748b; vertical-align:top; font-size:12px; line-height:1.5">${formatPropDesc(item.desc) || '—'}</td>
         <td style="padding:10px 8px; text-align:center; vertical-align:top">${item.period || '—'}</td>
         <td style="padding:10px 8px; text-align:right; vertical-align:top">${Number(item.price).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})} ${curSymOf(data.currency)}</td>
       </tr>
-    `).join('');
+    `; }).join('');
 
     const grandTotalRowHtml = isItemizedNoTotal ? '' : `
       <tr>
@@ -786,8 +824,11 @@ function buildAndSavePDF(data, logoDataUrl) {
       </tr>
     `;
 
-    tableHtml = `
-      <table style="width:100%; border-collapse:collapse; margin-bottom:28px">
+    const g1Items = data.items.filter(i => i.group !== 2);
+    const g2Items = data.items.filter(i => i.group === 2);
+    const tblFor = (list, off, title, withTotal) => `
+      ${title ? `<div style="font-size:14px; font-weight:800; color:#0d1f61; margin:0 0 8px 0;">${title}</div>` : ''}
+      <table style="width:100%; border-collapse:collapse; margin-bottom:${withTotal ? 28 : 18}px">
         <thead>
           <tr style="background:#0d1f61; color:#ffffff">
             <th style="padding:12px 8px; text-align:left; font-weight:700; font-size:12px">Ürün / Hizmet</th>
@@ -797,11 +838,13 @@ function buildAndSavePDF(data, logoDataUrl) {
           </tr>
         </thead>
         <tbody>
-          ${itemsRowsHtml}
-          ${grandTotalRowHtml}
+          ${rowsFor(list, off)}
+          ${withTotal ? grandTotalRowHtml : ''}
         </tbody>
-      </table>
-    `;
+      </table>`;
+    tableHtml = g2Items.length
+      ? tblFor(g1Items, 0, data.groupTitle1 || '', false) + tblFor(g2Items, g1Items.length, data.groupTitle2 || '', true)
+      : tblFor(g1Items, 0, '', true);
   }
 
   const logoHtml = logoDataUrl

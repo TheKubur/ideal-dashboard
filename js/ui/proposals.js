@@ -369,7 +369,8 @@ function calculateProposalGrandTotal() {
   if (propType === 'package') {
     const pkgPriceInput = document.getElementById('propPackagePrice');
     const packagePrice = parseFloat(pkgPriceInput ? pkgPriceInput.value : 0) || 0;
-    subtotal = packagePrice;
+    const g2Sum = Array.from(document.querySelectorAll('#propItemsContainer2 .prop-item-price')).reduce((a, el) => a + (parseFloat(el.value) || 0), 0);
+    subtotal = packagePrice + g2Sum; // 2. bölüm pakete dahil değil, ayrı ücretlendirilir
   }
 
   let vat = 0;
@@ -439,9 +440,10 @@ function collectProposalFormData() {
 
   if (propType === 'package') {
     if (packagePrice <= 0) { showToast('Lütfen paket fiyatı girin!', 'warning'); return null; }
-    calculatedSubtotal = packagePrice;
+    const g2Total = items.filter(i => i.group === 2).reduce((a, i) => a + i.total, 0);
+    calculatedSubtotal = packagePrice + g2Total;
     calculatedVat = 0;
-    calculatedGrandTotal = packagePrice;
+    calculatedGrandTotal = packagePrice + g2Total;
   }
 
   const preparedById = document.getElementById('propPreparedBy').value;
@@ -766,8 +768,9 @@ function buildAndSavePDF(data, logoDataUrl) {
 
   if (isPackage) {
     // Flexbox package layout to fix html2canvas rowspan rendering bug
-    const rowsHtml = data.items.map((item, idx) => `
-      <div style="display:flex; border-bottom:${idx===data.items.length-1?'none':'1px solid #cbd5e1'}; background:${idx%2===0?'#ffffff':'#f8fafc'}; padding:12px 10px; align-items:center; min-height:45px; box-sizing:border-box;">
+    const pkgItems = data.items.filter(i => i.group !== 2);
+    const rowsHtml = pkgItems.map((item, idx) => `
+      <div style="display:flex; border-bottom:${idx===pkgItems.length-1?'none':'1px solid #cbd5e1'}; background:${idx%2===0?'#ffffff':'#f8fafc'}; padding:12px 10px; align-items:center; min-height:45px; box-sizing:border-box;">
         <div style="flex:1; font-weight:600; text-align:left; font-size:13px; color:#0f172a; padding-right:10px;">
           <strong>${item.name}</strong>
           ${item.desc ? `<br><span style="color:#64748b; font-size:11px; font-weight:normal; display:block; margin-top:3px; line-height:1.5">${formatPropDesc(item.desc)}</span>` : ''}
@@ -805,6 +808,35 @@ function buildAndSavePDF(data, logoDataUrl) {
         </div>
       </div>
     `;
+
+    // 2. bölüm paketin dışında, ayrı fiyatlandırılan kalemler olarak gösterilir
+    const extraItems = data.items.filter(i => i.group === 2);
+    if (extraItems.length) {
+      const exRows = extraItems.map((item, i) => `
+        <tr style="border-bottom:1px solid #e2e8f0; background:${i%2===0?'#ffffff':'#f8fafc'}">
+          <td style="padding:10px 8px; font-weight:600; vertical-align:top">${item.name}</td>
+          <td style="padding:10px 8px; color:#64748b; vertical-align:top; font-size:12px; line-height:1.5">${formatPropDesc(item.desc) || '—'}</td>
+          <td style="padding:10px 8px; text-align:center; vertical-align:top">${item.period || '—'}</td>
+          <td style="padding:10px 8px; text-align:right; vertical-align:top">${Number(item.price).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})} ${curSymOf(data.currency)}</td>
+        </tr>`).join('');
+      tableHtml += `
+        <div style="font-size:14px; font-weight:800; color:#0d1f61; margin:0 0 8px 0;">${data.groupTitle2 || 'Paket Dışı Hizmetler'}</div>
+        <table style="width:100%; border-collapse:collapse; margin-bottom:28px">
+          <thead><tr style="background:#0d1f61; color:#ffffff">
+            <th style="padding:12px 8px; text-align:left; font-weight:700; font-size:12px">Ürün / Hizmet</th>
+            <th style="padding:12px 8px; text-align:left; font-weight:700; font-size:12px">Açıklama</th>
+            <th style="padding:12px 8px; text-align:center; font-weight:700; font-size:12px; width:100px">Periyot</th>
+            <th style="padding:12px 8px; text-align:right; font-weight:700; font-size:12px; width:110px">Birim Fiyat</th>
+          </tr></thead>
+          <tbody>${exRows}
+            <tr>
+              <td colspan="2" style="border:none"></td>
+              <td style="padding:12px 8px; text-align:right; font-weight:800; color:#ffffff; background:#0d1f61; font-size:14px; border-top:2px solid #cbd5e1">Genel Toplam:</td>
+              <td style="padding:12px 8px; text-align:right; font-weight:800; color:#ffffff; background:#f24f00; font-size:14px; border-top:2px solid #cbd5e1">${Number(data.grandTotal).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})} ${curSymOf(data.currency)}</td>
+            </tr>
+          </tbody>
+        </table>`;
+    }
   } else {
     // Standard Table layout
     const rowsFor = (list, off) => list.map((item, i) => { const idx = i + off; return `

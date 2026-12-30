@@ -4,6 +4,8 @@ let editProjectId = null;
 let currentReportType = 'kanban';
 
 const MONTHS_ORDER = ['OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
+// Yeni projeler aylık gelir: yıl sonuna kadar kalan ay sayısı (Ocak=12, Şubat=11 ... Aralık=1)
+function projYearMultiplier(month) { const i = MONTHS_ORDER.indexOf(month); return i >= 0 ? 12 - i : 1; }
 
 function listenToProjects(year) {
   const unsub = db.collection('projects').onSnapshot(snap => {
@@ -73,13 +75,13 @@ function exportProjectsExcel() {
   [...orderedMonths, ...extra].forEach(month => {
     const mRows = list.filter(p => p.month === month);
     const monthTotal = mRows.reduce((s, p) => s + (p.value || 0), 0);
-    grandTotal += monthTotal;
+    grandTotal += type === 'new' ? monthTotal * projYearMultiplier(month) : monthTotal;
     mRows.forEach(p => {
       rows.push([month, p.company || '', p.name || '', p.value || 0, p.pro || '', p.cep || '', p.note || '']);
     });
     rows.push([month + ' Toplamı', '', '', monthTotal, '', '', '']);
   });
-  rows.push(['GENEL TOPLAM', '', '', grandTotal, '', '', '']);
+  rows.push([type === 'new' ? 'GENEL TOPLAM (YILLIK)' : 'GENEL TOPLAM', '', '', grandTotal, '', '', '']);
 
   const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
   ws['!cols'] = [12, 28, 45, 16, 10, 10, 25].map(w => ({ wch: w }));
@@ -131,7 +133,8 @@ function renderProjects(type) {
   [...orderedMonths, ...extra].forEach((month, mi) => {
     const rows = byMonth[month];
     const monthTotal = rows.reduce((s, p) => s + (p.value || 0), 0);
-    grandTotal += monthTotal;
+    const mult = type === 'new' ? projYearMultiplier(month) : 1;
+    grandTotal += monthTotal * mult;
     rows.forEach((p, ri) => {
       const bg = (mi + ri) % 2 === 0 ? 'var(--surface)' : 'var(--bg)';
       const pid = p.id || '';
@@ -148,12 +151,12 @@ function renderProjects(type) {
     });
     html += `<tr style="background:#e8ede6;">
       <td colspan="3" style="padding:0.5rem 1rem;text-align:right;font-size:0.78rem;color:var(--ink3);font-style:italic;">${month} Toplamı:</td>
-      <td style="padding:0.5rem 1rem;text-align:right;font-weight:800;color:#1a472a;">${monthTotal.toLocaleString('tr-TR')} ₺</td>
+      <td style="padding:0.5rem 1rem;text-align:right;font-weight:800;color:#1a472a;white-space:nowrap;">${monthTotal.toLocaleString('tr-TR')} ₺${mult > 1 ? `<div style="font-size:0.72rem;font-weight:600;color:var(--ink3);">× ${mult} ay = ${(monthTotal * mult).toLocaleString('tr-TR')} ₺</div>` : ''}</td>
       <td colspan="${canEdit ? '4' : '3'}"></td>
     </tr>`;
   });
   html += `</tbody><tfoot><tr style="background:#a0c09a;font-weight:800;">
-    <td colspan="3" style="padding:0.75rem 1rem;font-size:0.9rem;color:#0a2a0a;text-align:right;">GENEL TOPLAM</td>
+    <td colspan="3" style="padding:0.75rem 1rem;font-size:0.9rem;color:#0a2a0a;text-align:right;">${type === 'new' ? 'GENEL TOPLAM (YILLIK)' : 'GENEL TOPLAM'}</td>
     <td style="padding:0.75rem 1rem;font-size:1rem;color:#0a2a0a;text-align:right;">${grandTotal.toLocaleString('tr-TR')} ₺</td>
     <td colspan="${canEdit ? '4' : '3'}"></td>
   </tr></tfoot></table></div>`;

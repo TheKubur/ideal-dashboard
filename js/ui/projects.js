@@ -6,6 +6,16 @@ let currentReportType = 'kanban';
 const MONTHS_ORDER = ['OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
 // Yeni projeler aylık gelir: yıl sonuna kadar kalan ay sayısı (Ocak=12, Şubat=11 ... Aralık=1)
 function projYearMultiplier(month) { const i = MONTHS_ORDER.indexOf(month); return i >= 0 ? 12 - i : 1; }
+// İptal edilen projede sadece satış ayından iptal ayına kadar olan aylar sayılır (iptal ayı dahil değil)
+function projActiveMonths(p) {
+  const full = projYearMultiplier(p.month);
+  if (!p.cancelled || !p.cancelMonth) return full;
+  if (p.year && p.cancelYear && Number(p.cancelYear) > Number(p.year)) return full;
+  const s = MONTHS_ORDER.indexOf(p.month), c = MONTHS_ORDER.indexOf(p.cancelMonth);
+  if (s < 0 || c < 0) return full;
+  return Math.max(0, Math.min(full, c - s));
+}
+function projAnnual(list) { return list.reduce((s, p) => s + (p.value || 0) * projActiveMonths(p), 0); }
 
 function listenToProjects(year) {
   const unsub = db.collection('projects').onSnapshot(snap => {
@@ -75,9 +85,9 @@ function exportProjectsExcel() {
   [...orderedMonths, ...extra].forEach(month => {
     const mRows = list.filter(p => p.month === month);
     const monthTotal = mRows.reduce((s, p) => s + (p.value || 0), 0);
-    grandTotal += type === 'new' ? monthTotal * projYearMultiplier(month) : monthTotal;
+    grandTotal += type === 'new' ? projAnnual(mRows) : monthTotal;
     mRows.forEach(p => {
-      rows.push([month, p.company || '', p.name || '', p.value || 0, p.pro || '', p.cep || '', p.note || '']);
+      rows.push([month, p.company || '', p.name || '', p.value || 0, p.pro || '', p.cep || '', (p.cancelled ? `İPTAL: ${p.cancelMonth} (${projActiveMonths(p)} ay) ` : '') + (p.note || '')]);
     });
     rows.push([month + ' Toplamı', '', '', monthTotal, '', '', '']);
   });
@@ -134,7 +144,8 @@ function renderProjects(type) {
     const rows = byMonth[month];
     const monthTotal = rows.reduce((s, p) => s + (p.value || 0), 0);
     const mult = type === 'new' ? projYearMultiplier(month) : 1;
-    grandTotal += monthTotal * mult;
+    const annual = type === 'new' ? projAnnual(rows) : monthTotal;
+    grandTotal += annual;
     rows.forEach((p, ri) => {
       const bg = (mi + ri) % 2 === 0 ? 'var(--surface)' : 'var(--bg)';
       const pid = p.id || '';
@@ -142,16 +153,16 @@ function renderProjects(type) {
         ${ri === 0 ? `<td rowspan="${rows.length}" style="padding:0.65rem 1rem;font-weight:800;font-size:0.92rem;color:var(--ink);border-right:2px solid var(--border);text-align:center;vertical-align:middle;background:var(--bg);">${month}</td>` : ''}
         <td style="padding:0.65rem 1rem;font-weight:600;color:var(--ink);">${p.company || '—'}</td>
         <td style="padding:0.65rem 1rem;color:var(--ink2);line-height:1.5;">${p.name || '—'}</td>
-        <td style="padding:0.65rem 1rem;text-align:right;font-weight:700;color:#1a472a;white-space:nowrap;">${p.value ? Number(p.value).toLocaleString('tr-TR') + ' ₺' : '—'}</td>
+        <td style="padding:0.65rem 1rem;text-align:right;font-weight:700;color:${p.cancelled ? '#e63946' : '#1a472a'};white-space:nowrap;">${p.value ? `<span style="${p.cancelled ? 'text-decoration:line-through;opacity:0.7;' : ''}">${Number(p.value).toLocaleString('tr-TR')} ₺</span>` : '—'}${p.cancelled ? `<div style="font-size:0.7rem;font-weight:700;">⛔ İptal: ${p.cancelMonth} · ${projActiveMonths(p)} ay</div>` : ''}</td>
         <td style="padding:0.65rem;text-align:center;color:var(--ink3);">${p.pro || ''}</td>
         <td style="padding:0.65rem;text-align:center;color:var(--ink3);">${p.cep || ''}</td>
         <td style="padding:0.65rem 1rem;color:var(--ink3);font-size:0.8rem;">${p.note || ''}</td>
-        ${canEdit ? `<td style="padding:0.5rem;text-align:center;"><button data-proj-id="${pid}" onclick="event.stopPropagation(); openProjectModal(this.getAttribute('data-proj-id'))" style="background:none;border:1px solid var(--border);border-radius:6px;cursor:pointer;font-size:0.75rem;padding:0.2rem 0.5rem;color:var(--ink3);">✏️</button></td>` : ''}
+        ${canEdit ? `<td style="padding:0.5rem;text-align:center;white-space:nowrap;"><button data-proj-id="${pid}" onclick="event.stopPropagation(); openProjectModal(this.getAttribute('data-proj-id'))" style="background:none;border:1px solid var(--border);border-radius:6px;cursor:pointer;font-size:0.75rem;padding:0.2rem 0.5rem;color:var(--ink3);">✏️</button>${type === 'new' ? ` <button data-proj-id="${pid}" title="${p.cancelled ? 'İptal kaydını aç' : 'Projeyi iptal et'}" onclick="event.stopPropagation(); openCancelFromProject(this.getAttribute('data-proj-id'))" style="background:${p.cancelled ? '#fee2e2' : 'none'};border:1px solid ${p.cancelled ? '#fca5a5' : 'var(--border)'};border-radius:6px;cursor:pointer;font-size:0.72rem;padding:0.2rem 0.5rem;color:#e63946;font-weight:700;">⛔</button>` : ''}</td>` : ''}
       </tr>`;
     });
     html += `<tr style="background:#e8ede6;">
       <td colspan="3" style="padding:0.5rem 1rem;text-align:right;font-size:0.78rem;color:var(--ink3);font-style:italic;">${month} Toplamı:</td>
-      <td style="padding:0.5rem 1rem;text-align:right;font-weight:800;color:#1a472a;white-space:nowrap;">${monthTotal.toLocaleString('tr-TR')} ₺${mult > 1 ? `<div style="font-size:0.72rem;font-weight:600;color:var(--ink3);">× ${mult} ay = ${(monthTotal * mult).toLocaleString('tr-TR')} ₺</div>` : ''}</td>
+      <td style="padding:0.5rem 1rem;text-align:right;font-weight:800;color:#1a472a;white-space:nowrap;">${monthTotal.toLocaleString('tr-TR')} ₺${mult > 1 ? `<div style="font-size:0.72rem;font-weight:600;color:var(--ink3);">Yıllık: ${annual.toLocaleString('tr-TR')} ₺</div>` : ''}</td>
       <td colspan="${canEdit ? '4' : '3'}"></td>
     </tr>`;
   });

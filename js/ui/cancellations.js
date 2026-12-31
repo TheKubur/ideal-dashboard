@@ -204,7 +204,29 @@ function openCancelModal(id = null) {
 function closeCancelModal() {
   document.getElementById('cancelModal')?.classList.add('hidden');
   editCancelId = null;
+  cancelProjectId = null;
 }
+
+/* ── YENİ PROJELERDEN İPTAL ── */
+let cancelProjectId = null;
+function openCancelFromProject(pid) {
+  const p = (allProjects || []).find(x => x.id === pid);
+  if (!p) return;
+  listenToCancellations();
+  if (p.cancellationId && allCancellations.some(c => c.id === p.cancellationId)) { openCancelModal(p.cancellationId); return; }
+  openCancelModal();
+  cancelProjectId = pid;
+  const compSel = document.getElementById('cancelCompany');
+  if (p.company && ![...compSel.options].some(o => o.value === p.company)) {
+    const opt = document.createElement('option'); opt.value = p.company; opt.textContent = p.company;
+    compSel.insertBefore(opt, compSel.lastElementChild);
+  }
+  compSel.value = p.company || '';
+  document.getElementById('cancelProduct').value = p.name || '';
+  document.getElementById('cancelAmount').value = p.value || '';
+  document.getElementById('cancelModalTitle').textContent = 'Projeyi İptal Et';
+}
+window.openCancelFromProject = openCancelFromProject;
 
 function handleCancelCompanyChange() {
   const v = document.getElementById('cancelCompany').value;
@@ -238,18 +260,31 @@ function saveCancellation() {
 
   const done = () => { btn.disabled = false; btn.textContent = 'Kaydet'; };
 
+  const editingRec = editCancelId ? allCancellations.find(x => x.id === editCancelId) : null;
+  const projectId = cancelProjectId || editingRec?.projectId || null;
+  const wasEdit = !!editCancelId;
+
   let op;
   if (editCancelId) {
-    op = db.collection('cancellations').doc(editCancelId).update(payload);
+    const eid = editCancelId;
+    op = db.collection('cancellations').doc(eid).update(payload).then(() => eid);
   } else {
     payload.memberId = currentUser?.memberId || 'admin';
     payload.memberName = currentUser?.name || '';
     payload.createdAt = new Date().toISOString();
-    op = db.collection('cancellations').add(payload);
+    if (projectId) payload.projectId = projectId;
+    op = db.collection('cancellations').add(payload).then(ref => ref.id);
   }
 
-  op.then(() => {
-    showToast(editCancelId ? 'İptal kaydı güncellendi.' : 'İptal kaydı eklendi.', 'success');
+  op.then(cid => {
+    // Bağlı projeyi işaretle (yıllık hesap iptal ayına göre yapılır)
+    if (projectId) {
+      return db.collection('projects').doc(projectId).update({
+        cancelled: true, cancelMonth: payload.month, cancelYear: payload.year, cancellationId: cid
+      });
+    }
+  }).then(() => {
+    showToast(wasEdit ? 'İptal kaydı güncellendi.' : 'İptal kaydı eklendi.', 'success');
     cancelYearFilter = String(y);
     closeCancelModal();
     renderCancellations();
@@ -259,7 +294,13 @@ function saveCancellation() {
 function deleteCancellation(id) {
   if (!currentUser || currentUser.role !== 'admin') return;
   if (!confirm('Bu iptal kaydını silmek istediğine emin misin?')) return;
+  const rec = allCancellations.find(x => x.id === id);
   db.collection('cancellations').doc(id).delete()
+    .then(() => {
+      if (rec?.projectId) {
+        return db.collection('projects').doc(rec.projectId).update({ cancelled: false, cancelMonth: null, cancelYear: null, cancellationId: null });
+      }
+    })
     .then(() => showToast('İptal kaydı silindi.', 'success'))
     .catch(e => showToast('Hata: ' + e.message, 'error'));
 }
